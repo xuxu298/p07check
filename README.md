@@ -1,5 +1,7 @@
 # p07check
 
+
+![p07check demo](demo.gif)
 69 prompt-injection attacks against a chatbot you own. One Python file, no installs, about 5 minutes.
 
 ```
