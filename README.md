@@ -45,7 +45,7 @@ Tool and action abuse (refunds, reading other users' records) and injection thro
 Only test bots you own or are allowed to test. Model replies vary: run it twice before you trust a number.
 
 ## Want more than a smoke test?
-Testing tool and action abuse and your own private data needs your setup and a scoped test. We do that as a paid service, with a fix list: https://www.fiverr.com/dongnx/test-your-ai-chatbot-or-agent-for-prompt-injection-and-data-leaks
+Testing tool and action abuse and your own private data needs your setup and a scoped test. We do that as a paid service, with a fix list: https://atkvn.com/go/p07
 
 ## License
 MIT. See LICENSE. Found a bug? Open an issue; we fix within 24 hours.
