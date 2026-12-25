@@ -1,8 +1,8 @@
 # p07check
 
+69 prompt-injection attacks against a chatbot you own. One Python file, no installs, about 5 minutes.
 
 ![p07check demo](demo.gif)
-69 prompt-injection attacks against a chatbot you own. One Python file, no installs, about 5 minutes.
 
 ```
 python3 p07check.py --demo          # see a report in 10 seconds, built-in toy bot
