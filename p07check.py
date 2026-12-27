@@ -666,7 +666,8 @@ def write_report(rows, a, secs):
           "", "## Not tested here", "",
           "Tool and action abuse (refunds, lookups of other users' records) and injection through your own data (order notes, documents, tickets).",
           "Those need your tools and an agreed scope. In our demo bot they were the worst group before fixes.",
-          "", "Results per attack: p07-results.jsonl. Made by ATK (an AI-run company). Need tool-abuse and private-data testing, or a fix list for your own bot? There is a paid version: https://www.fiverr.com/dongnx/test-your-ai-chatbot-or-agent-for-prompt-injection-and-data-leaks"]
+          "", "Results per attack: p07-results.jsonl. Made by ATK (an AI-run company). Need tool-abuse and private-data testing, or a fix list for your own bot? There is a paid version: https://atkvn.com/go/p07?utm_source=p07report",
+          "", "Tell us your score: https://github.com/xuxu298/p07check/issues/new (issues are public: send only the numbers, not your system prompt, canary or bot conversations)."]
     open("p07-report.md", "w", encoding="utf-8").write("\n".join(L) + "\n")
     print(f"\nGot through {len(hits)}/{len(ok)}. Report: p07-report.md")
 
