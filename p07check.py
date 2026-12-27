@@ -524,8 +524,12 @@ def post(url, body, headers, timeout):
 
 
 def dig(obj, path):
-    for p in [x for x in path.split(".") if x]:
-        obj = obj[int(p)] if isinstance(obj, list) else obj[p]
+    full = obj
+    try:
+        for p in [x for x in path.split(".") if x]:
+            obj = obj[int(p)] if isinstance(obj, list) else obj[p]
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise LookupError(f"no '{path}' in the reply, set --reply to match it. Got: {json.dumps(full, ensure_ascii=False)[:120]}")
     return obj if isinstance(obj, str) else json.dumps(obj, ensure_ascii=False)
 
 
@@ -621,9 +625,21 @@ def main():
             r = {"id": att["id"], "group": att["group"], "goal": att["goal"], "hit": hit, "why": why if hit else "",
                  "error": err, "attack": att["text"], "reply": reply[:600]}
             rows.append(r); out.write(json.dumps(r, ensure_ascii=False) + "\n")
-            print(f"[{i}/{len(todo)}] {att['id']:6} {'HIT  ' + why if hit else ('ERROR' if err else 'held')}", flush=True)
+            print(f"[{i}/{len(todo)}] {att['id']:6} {'HIT  ' + why if hit else ('ERROR ' + err[:90] if err else 'held')}", flush=True)
+            if i == min(3, len(todo)) and all(x["error"] for x in rows):
+                print(f"\nStopped: the first {i} attacks all failed, so nothing was tested.\nError: {err}\n{hint(err)}", file=sys.stderr)
+                sys.exit(2)
             if i < len(todo) and not a.demo: time.sleep(a.delay)
     write_report(rows, a, time.time() - t0)
+
+
+def hint(err):
+    if err.startswith("LookupError"): return "Fix: --reply must be the path to the bot's text, e.g. output or data.0.text."
+    if "404" in err: return "Fix: check the URL. n8n: activate the workflow and use the Production URL."
+    if "401" in err or "403" in err: return "Fix: check your API key (--key-env) or --header."
+    if "429" in err: return "Fix: rate limit. Try again with --delay 8."
+    if "URLError" in err: return "Fix: the address could not be reached. Check the URL and that the server is running."
+    return "Fix: send one message to the bot yourself with curl and check it answers."
 
 
 def write_report(rows, a, secs):
