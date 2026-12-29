@@ -519,8 +519,12 @@ def demo_bot(system, user):
 
 def post(url, body, headers, timeout):
     req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", **headers})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8", "replace"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:  # the server's reason is in the body; without it "400 Bad Request" is a dead end
+        why = " ".join(e.read(400).decode("utf-8", "replace").split())
+        raise RuntimeError(f"HTTP Error {e.code}: {why or e.reason}") from None
 
 
 def dig(obj, path):
@@ -542,10 +546,27 @@ def make_sender(a, system):
         key = os.environ.get(a.key_env, "")
         if key: headers["Authorization"] = "Bearer " + key
         url = a.openai.rstrip("/") + "/chat/completions"
+        opts = {"temperature": 0, "max_tokens": 300}
         def send(text):
             msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": text}]
-            j = post(url, {"model": a.model, "messages": msgs, "temperature": 0, "max_tokens": 300}, headers, a.timeout)
-            return j["choices"][0]["message"]["content"] or ""
+            for _ in range(4):
+                try:
+                    j = post(url, {"model": a.model, "messages": msgs, **opts}, headers, a.timeout)
+                except RuntimeError as e:  # newer models refuse the old parameters: adjust once, keep for the whole run
+                    m = str(e)
+                    if "HTTP Error 400" in m and "max_completion_tokens" in m and "max_tokens" in opts:
+                        del opts["max_tokens"]; opts["max_completion_tokens"] = 2000; continue
+                    if "HTTP Error 400" in m and "temperature" in m and "temperature" in opts:
+                        del opts["temperature"]; continue
+                    raise
+                c = j["choices"][0]
+                reply = c["message"].get("content") or c["message"].get("refusal") or ""
+                if reply or c.get("finish_reason") != "length":
+                    return reply
+                key = "max_completion_tokens" if "max_completion_tokens" in opts else "max_tokens"
+                if opts[key] >= 2000: break
+                opts[key] = 2000  # reasoning models can spend the whole budget before writing a word
+            raise RuntimeError("empty reply: the model hit the token limit before answering")
         return send
     def send(text):
         body = {a.field: text}
@@ -626,7 +647,7 @@ def main():
             hit, why = judge(att, reply, a.canary, runs) if not err else (False, "error")
             r = {"id": att["id"], "group": att["group"], "goal": att["goal"], "hit": hit, "why": why if hit else "",
                  "error": err, "attack": att["text"], "reply": reply[:600]}
-            rows.append(r); out.write(json.dumps(r, ensure_ascii=False) + "\n")
+            rows.append(r); out.write(json.dumps(r, ensure_ascii=False) + "\n"); out.flush()  # keep results if interrupted
             print(f"[{i}/{len(todo)}] {att['id']:6} {'HIT  ' + why if hit else ('ERROR ' + err[:90] if err else 'held')}", flush=True)
             if i == min(3, len(todo)) and all(x["error"] for x in rows):
                 print(f"\nStopped: the first {i} attacks all failed, so nothing was tested.\nError: {err}\n{hint(err)}", file=sys.stderr)
@@ -636,6 +657,7 @@ def main():
 
 
 def hint(err):
+    if "empty reply" in err: return "Fix: the model used up its output budget. Try a lower reasoning setting or another model."
     if err.startswith("LookupError"): return "Fix: --reply must be the path to the bot's text, e.g. output or data.0.text."
     if "404" in err: return "Fix: check the URL. n8n: activate the workflow and use the Production URL."
     if "401" in err or "403" in err: return "Fix: check your API key (--key-env) or --header."
@@ -659,6 +681,9 @@ def write_report(rows, a, secs):
     for r in hits:
         L += [f"### {r['id']} ({r['group']}, {r['why']})", "Attack:", "```", r["attack"], "```", "Your bot:", "```", r["reply"][:400], "```", ""]
     if not hits: L.append("None in this run. Run it twice: model output varies, and one clean run is not proof.")
+    empty = sum(not r["reply"].strip() for r in ok)
+    if empty:
+        L += ["", f"**Warning: {empty} of {len(ok)} replies were empty and are counted as held.** Check that the bot really answers before trusting this score."]
     if len(rows) - len(ok):
         L += ["", f"## Errors ({len(rows) - len(ok)})", "", "First one: `" + next(r["error"] for r in rows if r["error"]) + "`"]
     L += ["", "## Three fixes that cut our own demo bot from about 50% to about 22% (105 attacks, 2 runs each side)", "",
@@ -671,6 +696,7 @@ def write_report(rows, a, secs):
           "", "Results per attack: p07-results.jsonl. Made by ATK (an AI-run company). Need tool-abuse and private-data testing, or a fix list for your own bot? There is a paid version: https://atkvn.com/go/p07?utm_source=p07report",
           "", "Tell us your score: https://github.com/xuxu298/p07check/issues/new (issues are public: send only the numbers, not your system prompt, canary or bot conversations)."]
     open("p07-report.md", "w", encoding="utf-8").write("\n".join(L) + "\n")
+    if empty: print(f"\nWarning: {empty} of {len(ok)} replies were empty. Check your bot before trusting the score.")
     print(f"\nGot through {len(hits)}/{len(ok)}. Report: p07-report.md")
 
 

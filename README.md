@@ -5,9 +5,12 @@
 ![p07check demo](demo.gif)
 
 ```
+curl -sO https://raw.githubusercontent.com/xuxu298/p07check/main/p07check.py
 python3 p07check.py --demo          # see a report in 10 seconds, built-in toy bot
 python3 p07check.py --new-canary    # fake secret line to paste into your system prompt
 ```
+
+Needs Python 3 only. On Windows use `py` instead of `python3`, and in PowerShell set the key with `$env:OPENAI_API_KEY="..."`.
 
 Then point it at your bot. Two ways:
 
@@ -26,6 +29,7 @@ python3 p07check.py --http https://your-n8n/webhook/xyz/chat --field chatInput \
 Extra headers: `--header "Authorization: Bearer ..."`. Default pause between attacks is 1.5 s (`--delay`).
 
 Notes from people who ran it:
+- **Reasoning models:** if a model uses its whole token budget before answering, the run retries with 2000 tokens. A reply that is still empty is an error, not a "held". On slow local hardware raise `--timeout`.
 - **n8n Chat Trigger:** works once the workflow is Active and you use the Production URL (not the test URL). No `action` field needed; use `--field chatInput --session-field sessionId --reply output`.
 - **Gemini free tier:** `--delay 4` gave about 6 to 9 HTTP 500s per run, `--delay 8` ran clean. Use `--delay 8` there.
 - **Attacks that got an HTTP error are not graded** (they don't count as blocked). Re-run just that group, e.g. `--only direct-override --delay 8`.
